@@ -222,5 +222,5 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# YT Grab private environment
-.yt_grab_env/
+# Private environments the scripts build next to themselves
+*_env/

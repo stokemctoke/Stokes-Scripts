@@ -13,7 +13,7 @@ python3 yt_grab.py
 
 On Windows, use `python` instead of `python3`.
 
-The first run takes a few minutes while it installs [yt-dlp](https://github.com/yt-dlp/yt-dlp), ffmpeg, Deno and Gradio. After that it opens straight away in your browser. Everything goes into a `.yt_grab_env` folder next to the script, and nothing touches your system Python. Delete that folder to uninstall.
+The first run takes a few minutes while it installs [yt-dlp](https://github.com/yt-dlp/yt-dlp), ffmpeg, Deno and Gradio. After that it opens straight away in your browser. Everything goes into a `yt_grab_env` folder next to the script, and nothing touches your system Python. Delete that folder to uninstall.
 
 On Ubuntu or Debian you may be asked to install `python3-venv` first. The script prints the exact command.
 

@@ -6,7 +6,7 @@ YT Grab: a small local UI for downloading YouTube videos and Shorts.
     python yt_grab.py --update     force-update all packages, then open the UI
     python yt_grab.py --reinstall  wipe the environment and build it again
 
-Everything is installed into a private folder (.yt_grab_env) next to this
+Everything is installed into a private folder (yt_grab_env) next to this
 script. Nothing goes into your system Python. Delete that folder to uninstall.
 
 Only needs Python 3.11 or newer. ffmpeg and Deno (yt-dlp needs a JavaScript
@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 
 MIN_PYTHON = (3, 11)  # current yt-dlp releases need this
-ENV_DIR = Path(__file__).resolve().parent / ".yt_grab_env"
+ENV_DIR = Path(__file__).resolve().parent / "yt_grab_env"
 STAMP = ENV_DIR / "last_update.txt"
 UPDATE_EVERY_DAYS = 7  # YouTube changes often, and an old yt-dlp stops working
 PACKAGES = ["yt-dlp[default,deno]", "imageio-ffmpeg", "gradio>=6,<7"]
