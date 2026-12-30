@@ -15,7 +15,7 @@ It asks where your models should go and for a Hugging Face token, then opens the
 
 ## Features
 
-- **Presets:** over 100 models ready to pick from, covering everything Forge Neo can run, in several sizes, with the ones that fit your GPU marked
+- **Presets:** over 100 models ready to pick from, covering every model type on Forge Neo's download page, in several sizes, with the ones that fit your GPU marked
 - **Nothing forgotten:** pick a model and it offers the text encoders and VAE that model needs
 - **Forge or ComfyUI:** files go in the folder names your app expects
 - **Repo downloads:** see every file and its size, then take everything, pick by number, or use a pattern such as `*Q4_K_M*`
