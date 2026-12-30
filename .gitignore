@@ -224,3 +224,13 @@ __marimo__/
 
 # Private environments the scripts build next to themselves
 *_env/
+
+# Your own model list, created on first run
+hf_repo_manager_presets.conf*
+
+# Made by the Forge Neo script
+sd-webui-forge-neo/
+forge_neo_extensions.txt
+
+# Script logs
+logs/
