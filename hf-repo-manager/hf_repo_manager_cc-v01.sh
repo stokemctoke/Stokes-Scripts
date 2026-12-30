@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# 🚀 STOKE'S HUGGING FACE REPO MANAGER (cc-v02)
+# 🚀 STOKE'S HUGGING FACE REPO MANAGER (cc-v01)
 # ==============================================================================
 # Download preset models, download repos (all, or just the files you pick), and
 # upload folders to Hugging Face. Sets up everything it needs on first run.
 #
-#   bash hf_repo_manager_cc-v02.sh                     open the menu
-#   bash hf_repo_manager_cc-v02.sh presets             list the preset models
-#   bash hf_repo_manager_cc-v02.sh presets NAME...     download presets by filename
-#   bash hf_repo_manager_cc-v02.sh download OWNER/REPO [--include "*.safetensors"]
-#   bash hf_repo_manager_cc-v02.sh upload FOLDER OWNER/REPO [--public]
+#   bash hf_repo_manager_cc-v01.sh                     open the menu
+#   bash hf_repo_manager_cc-v01.sh presets             list the preset models
+#   bash hf_repo_manager_cc-v01.sh presets NAME...     download presets by filename
+#   bash hf_repo_manager_cc-v01.sh download OWNER/REPO [--include "*.safetensors"]
+#   bash hf_repo_manager_cc-v01.sh upload FOLDER OWNER/REPO [--public]
 #
 #   --dir PATH      models folder to use (or set HF_MODELS_DIR)
 #   --comfyui       use ComfyUI folder names (--forge switches back)
@@ -39,14 +39,16 @@ set -uo pipefail
 
 SCRIPT_PATH="${BASH_SOURCE[0]}"
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
-VERSION="cc-v02"
+VERSION="cc-v01"
 ENV_DIR="$SCRIPT_DIR/hf_repo_manager_env"
 PRESETS_FILE="$SCRIPT_DIR/hf_repo_manager_presets.conf"
 PY="$ENV_DIR/bin/python"
 APP="$ENV_DIR/hf_repo_manager_app.py"
 PACKAGES=("huggingface_hub>=2.8,<3")
-# Fingerprint of the list that came with cc-v01, to tell if someone has edited theirs.
-LIST_V01=53d91804a550be7be48fab99d3a1f1c08bf3ce0f505e6578a1aa99c2faf759f2
+# Change this with the built-in list below. The fingerprint is the first list ever
+# shipped, to tell whether someone has edited theirs.
+LIST_VERSION="2026-12-30"
+FIRST_LIST=53d91804a550be7be48fab99d3a1f1c08bf3ce0f505e6578a1aa99c2faf759f2
 PY_CHECK='import sys; sys.exit(sys.version_info < (3, 10))'
 IMPORT_CHECK='import huggingface_hub as h, sys; sys.exit(tuple(map(int, h.__version__.split(".")[:2])) < (2, 8))'
 
@@ -148,15 +150,15 @@ write_default_presets() {
         log_success "Your old preset list is now $backup"
     fi
     if [[ -e "$PRESETS_FILE" ]]; then
-        if grep -q "List version: $VERSION" "$PRESETS_FILE"; then return 0; fi
+        if grep -q "List version: $LIST_VERSION" "$PRESETS_FILE"; then return 0; fi
         case "$(sha256sum "$PRESETS_FILE" | cut -d' ' -f1)" in
-            "$LIST_V01") log_info "Updating your model list. You hadn't changed it, so nothing is lost" ;;
+            "$FIRST_LIST") log_info "Updating your model list. You hadn't changed it, so nothing is lost" ;;
             *) log_info "There's a newer built-in model list. To get it, use --reset-presets. Yours is backed up first"
                return 0 ;;
         esac
     fi
     cat > "$PRESETS_FILE" <<'EOF' || log_warn "Could not create $PRESETS_FILE"
-# Preset models for the Hugging Face Repo Manager. List version: cc-v02
+# Preset models for the Hugging Face Repo Manager. List version: 2026-12-30
 #
 # [Section]                       starts a group in the menu
 # URL | FOLDER | NOTE | GPU       a model. NOTE and GPU (in GB) are optional
@@ -410,7 +412,7 @@ from huggingface_hub.errors import (EntryNotFoundError, GatedRepoError, HfHubHTT
                                     RepositoryNotFoundError, RevisionNotFoundError)
 from huggingface_hub.utils import filter_repo_objects
 
-VERSION = "cc-v02"
+VERSION = "cc-v01"
 SITE = "https://huggingface.co"
 PRESETS_FILE = Path(os.environ["HFRM_PRESETS_FILE"])
 SETTINGS_FILE = Path(sys.prefix) / "settings.json"

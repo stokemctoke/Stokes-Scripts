@@ -5,7 +5,7 @@ Scripts that people download one at a time and run with a single command. Follow
 ## Files and names
 
 - One folder per script, lowercase with hyphens: `hf-repo-manager/`.
-- The script has the same name with underscores, plus the version: `hf_repo_manager_cc-v01.sh`. `cc` means it was built with Claude Code. Go up a version (`cc-v02`) for each release.
+- The script has the same name with underscores, plus the version: `hf_repo_manager_cc-v01.sh`. `cc` means it was built with Claude Code. Small changes and fixes overwrite the same version. Only go up a version (`cc-v02`) for a big change, or when Stoke asks.
 - Each folder holds only the latest version. Use `git mv` when the version changes, then update the links and commands in both READMEs, the script's header and its `VERSION`.
 - Everything the script needs is in that one file. It must work when downloaded by itself.
 - Every script has a `README.md` in its folder and a row in the main `README.md`.

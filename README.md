@@ -6,7 +6,7 @@ Each script lives in its own folder with its own README.
 | Script | What it does | Run it |
 |---|---|---|
 | [YT Grab](yt-grab/) | Local web UI for downloading YouTube videos, Shorts and audio. Installs everything it needs on first run. | `python yt_grab_cc-v01.py` |
-| [HF Repo Manager](hf-repo-manager/) | Terminal menu for downloading models and repos from Hugging Face, and uploading folders to it. Built for Vast.ai and local Linux. | `bash hf_repo_manager_cc-v02.sh` |
+| [HF Repo Manager](hf-repo-manager/) | Terminal menu for downloading models and repos from Hugging Face, and uploading folders to it. Built for Vast.ai and local Linux. | `bash hf_repo_manager_cc-v01.sh` |
 | [Forge Neo](forge-neo/) | Installs and starts Stable Diffusion WebUI Forge Neo on Vast.ai, RunPod or local Linux. | `bash forge_neo_cc-v01.sh` |
 
 ## How things are named

@@ -7,8 +7,8 @@ A terminal menu for getting models from Hugging Face and putting your own up the
 You need Linux and Python 3.10 or newer.
 
 ```bash
-curl -O https://raw.githubusercontent.com/stokemctoke/Stokes-Scripts/master/hf-repo-manager/hf_repo_manager_cc-v02.sh
-bash hf_repo_manager_cc-v02.sh
+curl -O https://raw.githubusercontent.com/stokemctoke/Stokes-Scripts/master/hf-repo-manager/hf_repo_manager_cc-v01.sh
+bash hf_repo_manager_cc-v01.sh
 ```
 
 It asks where your models should go and for a Hugging Face token, then opens the menu. You can skip the token if you only want public files.
@@ -85,7 +85,7 @@ Your list is kept when you move to a newer version of the script. If you have ne
 | `... download OWNER/REPO --include "*.safetensors"` | Download matching files. Repeat `--include` for more patterns |
 | `... upload FOLDER OWNER/REPO` | Upload a folder. A new repo is private unless you add `--public` |
 
-Replace `...` with `bash hf_repo_manager_cc-v02.sh`.
+Replace `...` with `bash hf_repo_manager_cc-v01.sh`.
 
 | Option | What it does |
 |---|---|
