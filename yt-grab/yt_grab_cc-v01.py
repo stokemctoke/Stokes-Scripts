@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
-YT Grab: a small local UI for downloading YouTube videos and Shorts.
+YT Grab (cc-v01): a small local UI for downloading YouTube videos and Shorts.
 
-    python yt_grab.py              set up if needed, then open the UI
-    python yt_grab.py --update     force-update all packages, then open the UI
-    python yt_grab.py --reinstall  wipe the environment and build it again
+    python yt_grab_cc-v01.py              set up if needed, then open the UI
+    python yt_grab_cc-v01.py --update     force-update all packages, then open the UI
+    python yt_grab_cc-v01.py --reinstall  wipe the environment and build it again
 
 Everything is installed into a private folder (yt_grab_env) next to this
 script. Nothing goes into your system Python. Delete that folder to uninstall.
+
+Each run has its own log in the logs folder next to this script.
 
 Only needs Python 3.11 or newer. ffmpeg and Deno (yt-dlp needs a JavaScript
 runtime for YouTube) are installed automatically.
@@ -28,6 +30,7 @@ from pathlib import Path
 MIN_PYTHON = (3, 11)  # current yt-dlp releases need this
 ENV_DIR = Path(__file__).resolve().parent / "yt_grab_env"
 STAMP = ENV_DIR / "last_update.txt"
+LOG_FILE = None
 UPDATE_EVERY_DAYS = 7  # YouTube changes often, and an old yt-dlp stops working
 PACKAGES = ["yt-dlp[default,deno]", "imageio-ffmpeg", "gradio>=6,<7"]
 IMPORT_CHECK = "import yt_dlp, yt_dlp_ejs, imageio_ffmpeg, gradio"
@@ -41,6 +44,46 @@ ENV_DENO = ENV_BIN / ("deno.exe" if IS_WINDOWS else "deno")
 # ---------------------------------------------------------------------------
 # Part 1: environment setup (standard library only)
 # ---------------------------------------------------------------------------
+
+def start_log():
+    """One file per run. The app is a second process, so it is told which file to use."""
+    global LOG_FILE
+    if os.environ.get("YT_GRAB_LOG"):
+        LOG_FILE = Path(os.environ["YT_GRAB_LOG"])
+        return
+    folder = Path(__file__).resolve().parent / "logs"
+    try:
+        folder.mkdir(exist_ok=True)
+        LOG_FILE = folder / time.strftime("yt_grab_%Y-%m-%d_%H-%M-%S.log")
+        LOG_FILE.touch()
+        for old in sorted(folder.glob("yt_grab_[0-9]*.log"))[:-20]:  # keep the newest 20
+            old.unlink()
+    except OSError as error:
+        LOG_FILE = None
+        print(f"[log] No log this time: {error}")
+        return
+    os.environ["YT_GRAB_LOG"] = str(LOG_FILE)
+    write_log("YT Grab cc-v01 started")
+
+
+def write_log(text):
+    if LOG_FILE:
+        try:
+            with LOG_FILE.open("a", encoding="utf-8") as file:
+                file.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text.rstrip()}\n")
+        except OSError:
+            pass
+
+
+def say(text):
+    print(text)
+    write_log(text)
+
+
+def stop_with(text):
+    write_log(text)
+    sys.exit(text + (f"\n        Log: {LOG_FILE}" if LOG_FILE else ""))
+
 
 def inside_env():
     return Path(sys.prefix).resolve() == ENV_DIR.resolve()
@@ -63,23 +106,27 @@ def update_is_due():
 def pip_install(packages):
     command = [str(ENV_PYTHON), "-m", "pip", "install", "--upgrade",
                "--disable-pip-version-check", *packages]
-    return subprocess.run(command).returncode == 0
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, encoding="utf-8", errors="replace")
+    for line in process.stdout:
+        say(line.rstrip())
+    return process.wait() == 0
 
 
 def build_env():
-    print(f"[setup] Creating environment in {ENV_DIR}")
+    say(f"[setup] Creating environment in {ENV_DIR}")
     shutil.rmtree(ENV_DIR, ignore_errors=True)
     result = subprocess.run([sys.executable, "-m", "venv", str(ENV_DIR)])
     if result.returncode != 0:
         shutil.rmtree(ENV_DIR, ignore_errors=True)
         version = f"{sys.version_info.major}.{sys.version_info.minor}"
-        sys.exit("[setup] Could not create a virtual environment.\n"
-                 "        On Ubuntu/Debian, run this and try again:\n"
-                 f"        sudo apt install python{version}-venv")
-    print("[setup] Installing packages (first run only, takes a few minutes)")
+        stop_with("[setup] Could not create a virtual environment.\n"
+                  "        On Ubuntu/Debian, run this and try again:\n"
+                  f"        sudo apt install python{version}-venv")
+    say("[setup] Installing packages (first run only, takes a few minutes)")
     if not pip_install(PACKAGES) or not env_is_ready():
-        sys.exit("[setup] Install failed. Check the messages above and your "
-                 "internet connection, then run the script again.")
+        stop_with("[setup] Install failed. Check the messages above and your "
+                  "internet connection, then run the script again.")
     STAMP.write_text(str(time.time()))
 
 
@@ -91,15 +138,15 @@ def bootstrap():
     if "--reinstall" in sys.argv or not env_is_ready():
         build_env()
     elif "--update" in sys.argv or update_is_due():
-        print("[setup] Environment found. Checking for updates")
+        say("[setup] Environment found. Checking for updates")
         # A routine check only touches the parts YouTube changes can break.
         packages = PACKAGES if "--update" in sys.argv else PACKAGES[:1]
         if pip_install(packages):
             STAMP.write_text(str(time.time()))
         else:
-            print("[setup] Update failed, carrying on with the installed version")
+            say("[setup] Update failed, carrying on with the installed version")
     else:
-        print("[setup] Environment found, nothing to install")
+        say("[setup] Environment found, nothing to install")
 
     try:
         sys.exit(subprocess.run([str(ENV_PYTHON), str(Path(__file__).resolve())]).returncode)
@@ -173,14 +220,16 @@ def build_options(job, quality, folder, browser, log):
 
     class Logger:
         def debug(self, message):
-            pass
+            write_log(message)  # only in the log file, it's too much for the page
 
         info = debug
 
         def warning(self, message):
+            write_log(f"WARNING: {message}")
             log.append(f"WARNING: {message}")
 
         def error(self, message):
+            write_log(message)
             job["errors"] += 1
             log.append(message)
 
@@ -251,6 +300,7 @@ def run_jobs(jobs, quality, folder, browser, log):
             job.update(state="stopped", status="Stopped")
             continue
         job.update(state="running", status="Fetching details")
+        write_log(f"Starting {job['url']} as {quality}")
         try:
             with yt_dlp.YoutubeDL(build_options(job, quality, folder, browser, log)) as ydl:
                 ydl.download([job["url"]])
@@ -262,11 +312,13 @@ def run_jobs(jobs, quality, folder, browser, log):
                 if failed:
                     status += f", {failed} failed (see the log)"
                 job.update(state="done", percent=100, status=status)
+                write_log(f"Finished: {status}")
         except DownloadCancelled:
             job.update(state="stopped", status="Stopped")
         except Exception as error:  # show it in the UI and carry on with the queue
             message = remove_terminal_sequences(str(error)).removeprefix("ERROR: ")
             job.update(state="failed", status=message)
+            write_log(f"Failed: {message}")
             if not job["errors"]:
                 log.append(f"ERROR: {message}")
     log[:] = [remove_terminal_sequences(line) for line in log]
@@ -409,7 +461,7 @@ def launch_ui():
         progress = gr.HTML()
         with gr.Accordion("Log", open=False):
             log_box = gr.Textbox(show_label=False, lines=6, interactive=False)
-        gr.Markdown(f"<small>yt-dlp {yt_dlp_version}</small>")
+        gr.Markdown(f"<small>yt-dlp {yt_dlp_version}. Full log: `{LOG_FILE}`</small>")
 
         start_button.click(download, [links, quality, folder, whole_list, browser],
                            [progress, log_box, start_button, stop_button],
@@ -423,6 +475,7 @@ def launch_ui():
 
 
 if __name__ == "__main__":
+    start_log()
     if inside_env():
         launch_ui()
     else:
