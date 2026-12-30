@@ -45,10 +45,13 @@ PRESETS_FILE="$SCRIPT_DIR/hf_repo_manager_presets.conf"
 PY="$ENV_DIR/bin/python"
 APP="$ENV_DIR/hf_repo_manager_app.py"
 PACKAGES=("huggingface_hub>=2.8,<3")
-# Change this with the built-in list below. The fingerprint is the first list ever
-# shipped, to tell whether someone has edited theirs.
-LIST_VERSION="2026-12-30"
-FIRST_LIST=53d91804a550be7be48fab99d3a1f1c08bf3ce0f505e6578a1aa99c2faf759f2
+# When the built-in list below changes, change this and add the sha256 of the list it
+# replaces. The fingerprints tell whether someone has edited their copy.
+LIST_VERSION="2026-12-30-b"
+OLD_LISTS="
+53d91804a550be7be48fab99d3a1f1c08bf3ce0f505e6578a1aa99c2faf759f2
+3c157f460f93c9c5395aabdb53df23ab227caa41dcd59d5ab96d70370a38d49c
+"
 PY_CHECK='import sys; sys.exit(sys.version_info < (3, 10))'
 IMPORT_CHECK='import huggingface_hub as h, sys; sys.exit(tuple(map(int, h.__version__.split(".")[:2])) < (2, 8))'
 
@@ -150,15 +153,17 @@ write_default_presets() {
         log_success "Your old preset list is now $backup"
     fi
     if [[ -e "$PRESETS_FILE" ]]; then
-        if grep -q "List version: $LIST_VERSION" "$PRESETS_FILE"; then return 0; fi
-        case "$(sha256sum "$PRESETS_FILE" | cut -d' ' -f1)" in
-            "$FIRST_LIST") log_info "Updating your model list. You hadn't changed it, so nothing is lost" ;;
-            *) log_info "There's a newer built-in model list. To get it, use --reset-presets. Yours is backed up first"
-               return 0 ;;
-        esac
+        if grep -qxF "# Preset models for the Hugging Face Repo Manager. List version: $LIST_VERSION" "$PRESETS_FILE"; then
+            return 0
+        fi
+        if ! grep -qxF "$(sha256sum "$PRESETS_FILE" | cut -d' ' -f1)" <<< "$OLD_LISTS"; then
+            log_info "There's a newer built-in model list. To get it, use --reset-presets. Yours is backed up first"
+            return 0
+        fi
+        log_info "Updating your model list. You hadn't changed it, so nothing is lost"
     fi
     cat > "$PRESETS_FILE" <<'EOF' || log_warn "Could not create $PRESETS_FILE"
-# Preset models for the Hugging Face Repo Manager. List version: 2026-12-30
+# Preset models for the Hugging Face Repo Manager. List version: 2026-12-30-b
 #
 # [Section]                       starts a group in the menu
 # URL | FOLDER | NOTE | GPU       a model. NOTE and GPU (in GB) are optional
@@ -179,6 +184,8 @@ write_default_presets() {
 + https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors | text_encoder | text encoder, 9.7 GB
 https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_bf16.safetensors | Stable-diffusion/Moss | full quality, 10.2 GB | 12
 https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_int8_convrot.safetensors | Stable-diffusion/Moss | int8, 5.4 GB | 8
+https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA/resolve/main/moss_sft_4step_rank_64_lora_comfyui.safetensors | Lora | fast LoRA. 4 steps, CFG 1, Euler, Normal, shift 5. 595 MB
+https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo/resolve/main/HaDeS-MOSS-Turbo-v0.6.safetensors | Lora | fast LoRA, good with text. 4 steps, CFG 1, Euler, Simple, shift 5. 4 MB
 https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/loras/moss_image_edit_lora_rank_64_bf16.safetensors | Lora | LoRA for editing images, 297 MB
 https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_base_bf16.safetensors | Stable-diffusion/Moss | base, for training LoRAs, 10.2 GB | 12
 
