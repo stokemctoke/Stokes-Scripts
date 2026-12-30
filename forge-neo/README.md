@@ -41,7 +41,7 @@ The [HF Repo Manager](../hf-repo-manager/) uses the same models folder by defaul
 | `--update` | Get the latest Forge Neo, then start |
 | `--reinstall` | Rebuild the Python environment. Keeps models, images and settings |
 | `--dir PATH` | Where to install Forge Neo |
-| `--models-dir PATH` | Your models folder. The default is `/workspace/models`, or `models` in your home folder if you can't write to `/workspace` |
+| `--models-dir PATH` | Your models folder. The default is `MODELS_DIR` if you set it, then `/workspace/models`, or `models` in your home folder if you can't write to `/workspace` |
 | `--port NUMBER` | Port for the web page |
 | `--remote`, `--local` | Allow other computers to connect with a login, or don't |
 | `-- OPTIONS` | Everything after `--` goes to Forge Neo, such as `-- --api` |

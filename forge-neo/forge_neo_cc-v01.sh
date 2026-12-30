@@ -14,7 +14,7 @@
 #   bash forge_neo_cc-v01.sh -- --api         anything after -- goes to Forge
 #
 #   --dir PATH          where to install Forge Neo
-#   --models-dir PATH   your models folder (default /workspace/models)
+#   --models-dir PATH   your models folder (or set MODELS_DIR, default /workspace/models)
 #   --port NUMBER       port for the web page (default 7860)
 #   --remote            allow other computers to connect, with a login
 #   --local             only this computer can connect, no login
@@ -128,7 +128,7 @@ retry() {
 # Options
 # ------------------------------------------------------------------------------
 
-LAUNCH=1; SHOW_LOGIN=0; UPDATE=0; REINSTALL=0; PORT=7860; FORGE_DIR=""; MODELS_DIR=""; FORGE_ARGS=()
+LAUNCH=1; SHOW_LOGIN=0; UPDATE=0; REINSTALL=0; PORT=7860; FORGE_DIR=""; MODELS_DIR="${MODELS_DIR:-}"; FORGE_ARGS=()
 RENTED=0
 if [[ -n "${VAST_CONTAINERLABEL:-}${RUNPOD_POD_ID:-}" ]] || [[ -d /workspace && -w /workspace ]]; then
     RENTED=1
@@ -161,6 +161,12 @@ if [[ ! "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( PORT > 65535 )); then
     die "--port must be a number from 1 to 65535"
 fi
 
+# MODELS_DIR is one setting for every script in the repo. Vast.ai hides variables set
+# in a template from SSH sessions, so look for it in the container's first process too.
+template_models_dir() {
+    { tr '\0' '\n' < /proc/1/environ | sed -n 's/^MODELS_DIR=//p' | head -n 1; } 2>/dev/null || true
+}
+
 # /workspace/models everywhere, unless this user isn't allowed to write there.
 default_models_dir() {
     local folder=/workspace/models
@@ -171,7 +177,9 @@ default_models_dir() {
 (( RENTED )) && mkdir -p /workspace 2>/dev/null
 if (( RENTED )) && [[ -d /workspace && -w /workspace ]]; then BASE=/workspace; else BASE="$SCRIPT_DIR"; fi
 FORGE_DIR="$(readlink -m "${FORGE_DIR:-$BASE/sd-webui-forge-neo}")"
+if [[ -z "$MODELS_DIR" ]]; then MODELS_DIR="$(template_models_dir)"; fi
 if [[ -z "$MODELS_DIR" ]]; then MODELS_DIR="$(default_models_dir)"; fi
+MODELS_DIR="${MODELS_DIR/#\~\//$HOME/}"
 MODELS_DIR="$(readlink -m "$MODELS_DIR")"
 
 VENV="$FORGE_DIR/venv"

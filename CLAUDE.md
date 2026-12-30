@@ -14,7 +14,10 @@ Scripts that people download one at a time and run with a single command. Follow
 
 - Running it with no options does the whole job: check what is installed, install what is missing, then start. Running it again skips finished steps.
 - Python packages go in a visible `script_name_env` folder next to the script, never a hidden one and never the system Python. If the software being installed expects its own name, such as Forge's `venv`, use that.
-- Models go in `/workspace/models`. If that can't be written to, use `~/models`.
+- Models go in one folder shared by every script. The order is: the script's own option, `MODELS_DIR`, `MODELS_DIR` from `/proc/1/environ` (Vast.ai hides template variables from SSH sessions), `/workspace/models`, then `~/models` if that can't be written to.
+- Inside it, use Forge's folder names: `Stable-diffusion` (with a subfolder per family, such as `Flux1`), `Lora`, `VAE`, `text_encoder`, `ControlNet`, `ESRGAN`. Software with its own names, such as ComfyUI, gets pointed at these through its settings file.
+- Look for a model in the shared folder, subfolders included, before downloading it. Never delete a model that the script didn't download.
+- Fluxxen is separate. It has its own repo and keeps its own models folder.
 - Settings that people edit go in their own file next to the script, so a new version doesn't overwrite them. Add that file to `.gitignore`.
 - Offer `--help`, `--update` and `--reinstall`. `--reinstall` never deletes models, images or settings.
 - Scripts must run as root without `sudo` (Vast.ai) and as a normal user with it (local Linux).

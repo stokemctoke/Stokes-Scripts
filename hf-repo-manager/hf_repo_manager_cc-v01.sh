@@ -11,7 +11,7 @@
 #   bash hf_repo_manager_cc-v01.sh download OWNER/REPO [--include "*.safetensors"]
 #   bash hf_repo_manager_cc-v01.sh upload FOLDER OWNER/REPO [--public]
 #
-#   --dir PATH      models folder to use (or set HF_MODELS_DIR)
+#   --dir PATH      models folder to use (or set MODELS_DIR)
 #   --comfyui       use ComfyUI folder names (--forge switches back)
 #   --yes           don't ask for confirmation
 #   --update        update the Python packages first
@@ -613,6 +613,22 @@ def save_settings():
         pass
 
 
+def shared_models_dir():
+    """MODELS_DIR is one setting for every script in the repo. HF_MODELS_DIR is just for this one."""
+    given = os.environ.get("HF_MODELS_DIR") or os.environ.get("MODELS_DIR")
+    if given:
+        return given
+    # Vast.ai hides variables set in a template from SSH sessions, but the container's
+    # first process still has them.
+    try:
+        for entry in Path("/proc/1/environ").read_bytes().split(b"\0"):
+            if entry.startswith(b"MODELS_DIR="):
+                return os.fsdecode(entry.partition(b"=")[2]) or None
+    except OSError:
+        pass
+    return None
+
+
 def default_models_dir():
     saved = load_settings().get("models_dir")
     if saved:
@@ -1211,7 +1227,7 @@ def main():
         return False
     State.comfyui = getattr(args, "comfyui", bool(load_settings().get("comfyui")))
     State.gpu = find_gpu()
-    given = getattr(args, "dir", None) or os.environ.get("HF_MODELS_DIR")
+    given = getattr(args, "dir", None) or shared_models_dir()
     if given or args.command:
         if not use_models_dir(given or default_models_dir()):
             return False

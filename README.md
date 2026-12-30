@@ -17,6 +17,15 @@ Scripts install what they need into a visible `script_name_env` folder next to t
 
 Every run saves a log in a `logs` folder next to the script, named `script_name_date_time.log`. The newest 20 for each script are kept.
 
+## One models folder for everything
+
+HF Repo Manager and Forge Neo both use `/workspace/models`, so models you download with one show up in the other. There is nothing to set up. If you can't write to `/workspace`, they use `models` in your home folder.
+
+To use another folder, such as a Vast.ai volume mounted at `/data`, set `MODELS_DIR` once and every script follows it:
+
+- **On Vast.ai:** add `MODELS_DIR` with the value `/data/models` to the environment variables in your template. The scripts find it over SSH too.
+- **Anywhere else:** run `export MODELS_DIR=/data/models` before starting a script.
+
 ## Licence
 
 [MIT](LICENSE)

@@ -89,7 +89,7 @@ Replace `...` with `bash hf_repo_manager_cc-v01.sh`.
 
 | Option | What it does |
 |---|---|
-| `--dir PATH` | Models folder to use. The default is the last one you used, then `/workspace/models`, or `models` in your home folder if you can't write to `/workspace`. `HF_MODELS_DIR` works too |
+| `--dir PATH` | Models folder to use. The default is `MODELS_DIR` if you set it, then the last one you used, then `/workspace/models`, or `models` in your home folder if you can't write to `/workspace` |
 | `--comfyui`, `--forge` | Which folder names to use. It remembers your choice |
 | `--yes` | Don't ask for confirmation, for use in startup scripts |
 | `--no-extras` | With `presets`, leave out the text encoders and VAE |
