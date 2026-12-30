@@ -7,15 +7,15 @@ A terminal menu for getting models from Hugging Face and putting your own up the
 You need Linux and Python 3.10 or newer.
 
 ```bash
-curl -O https://raw.githubusercontent.com/stokemctoke/Stokes-Scripts/master/hf-repo-manager/hf_repo_manager_cc-v01.sh
-bash hf_repo_manager_cc-v01.sh
+curl -O https://raw.githubusercontent.com/stokemctoke/Stokes-Scripts/master/hf-repo-manager/hf_repo_manager_cc-v02.sh
+bash hf_repo_manager_cc-v02.sh
 ```
 
 It asks where your models should go and for a Hugging Face token, then opens the menu. You can skip the token if you only want public files.
 
 ## Features
 
-- **Presets:** over 60 models ready to pick from, in several sizes, with the ones that fit your GPU marked
+- **Presets:** over 100 models ready to pick from, covering everything Forge Neo can run, in several sizes, with the ones that fit your GPU marked
 - **Nothing forgotten:** pick a model and it offers the text encoders and VAE that model needs
 - **Forge or ComfyUI:** files go in the folder names your app expects
 - **Repo downloads:** see every file and its size, then take everything, pick by number, or use a pattern such as `*Q4_K_M*`
@@ -38,15 +38,23 @@ Get one at [huggingface.co/settings/tokens](https://huggingface.co/settings/toke
 
 | Group | Runs in |
 |---|---|
+| MOSS-Image | Forge Neo, ComfyUI |
 | FLUX.1 dev, Krea dev, schnell and Kontext | Forge Neo, ComfyUI |
 | FLUX.2 Klein 4B and 9B | Forge Neo, ComfyUI |
-| Krea 2, Chroma1-HD, Z-Image Turbo | Forge Neo, ComfyUI |
+| Krea 2, Chroma1-HD, Z-Image | Forge Neo, ComfyUI |
+| Qwen-Image 2.1, 2512 and Edit | Forge Neo, ComfyUI |
+| Anima, Lumina 2, SDXL, SD 1.5 | Forge Neo, ComfyUI |
+| Wan 2.2 video, from text or an image | Forge Neo, ComfyUI |
+| Image upscalers, PiD | Forge Neo, ComfyUI |
 | FLUX.1 Fill, FLUX.2 dev, FLUX.3 Image Klein | ComfyUI |
-| Image upscalers | Forge Neo, ComfyUI |
 | SeedVR2 upscaler | ComfyUI |
-| LoRAs, ControlNet, text encoders, face fixing, background removal | See the note next to each one |
+| LoRAs, ControlNet, text encoders, VAEs, face fixing, background removal | See the note next to each one |
 
-Forge Neo is the actively developed fork of Forge ([repo](https://github.com/Haoming02/sd-webui-forge-classic)). The original Forge runs FLUX.1 dev, Krea dev, schnell and Chroma1-HD, but not FLUX.2, Krea 2 or Z-Image.
+The original Forge runs FLUX.1 dev, Krea dev, schnell, Chroma1-HD, SDXL and SD 1.5, but not the newer models. Forge Neo is the actively developed fork, and the [Forge Neo script](../forge-neo/) installs it.
+
+In Forge Neo, pick a `.safetensors` file if one fits your GPU. Its author doesn't recommend `.gguf` files, though they help on small GPUs.
+
+Wan 2.2 comes in two halves. Pick the "high noise" file and say yes to the extras, and you get both.
 
 The GPU sizes are a rough guide: the size of the model plus 1.5 GB. A smaller GPU can often still run a model, but slower. Files ending in `.gguf` need the ComfyUI-GGUF add-on in ComfyUI.
 
@@ -64,7 +72,7 @@ https://huggingface.co/OWNER/REPO/resolve/main/model.safetensors | Stable-diffus
 
 Each line is the link, the folder, a note and the GPU size in GB. Only the link and folder are required. A `+` marks a file that every model in the section needs. Use the Forge folder names. The script changes them if you switch to ComfyUI.
 
-Your list is kept when you move to a newer version of the script. To get the latest built-in list, run it with `--reset-presets`. Your old one is backed up first.
+Your list is kept when you move to a newer version of the script. If you have never edited it, new versions update it for you. If you have, run the script with `--reset-presets` to get the latest built-in list. Your old one is backed up first.
 
 ## Without the menu
 
@@ -77,7 +85,7 @@ Your list is kept when you move to a newer version of the script. To get the lat
 | `... download OWNER/REPO --include "*.safetensors"` | Download matching files. Repeat `--include` for more patterns |
 | `... upload FOLDER OWNER/REPO` | Upload a folder. A new repo is private unless you add `--public` |
 
-Replace `...` with `bash hf_repo_manager_cc-v01.sh`.
+Replace `...` with `bash hf_repo_manager_cc-v02.sh`.
 
 | Option | What it does |
 |---|---|

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# 🚀 STOKE'S HUGGING FACE REPO MANAGER (cc-v01)
+# 🚀 STOKE'S HUGGING FACE REPO MANAGER (cc-v02)
 # ==============================================================================
 # Download preset models, download repos (all, or just the files you pick), and
 # upload folders to Hugging Face. Sets up everything it needs on first run.
 #
-#   bash hf_repo_manager_cc-v01.sh                     open the menu
-#   bash hf_repo_manager_cc-v01.sh presets             list the preset models
-#   bash hf_repo_manager_cc-v01.sh presets NAME...     download presets by filename
-#   bash hf_repo_manager_cc-v01.sh download OWNER/REPO [--include "*.safetensors"]
-#   bash hf_repo_manager_cc-v01.sh upload FOLDER OWNER/REPO [--public]
+#   bash hf_repo_manager_cc-v02.sh                     open the menu
+#   bash hf_repo_manager_cc-v02.sh presets             list the preset models
+#   bash hf_repo_manager_cc-v02.sh presets NAME...     download presets by filename
+#   bash hf_repo_manager_cc-v02.sh download OWNER/REPO [--include "*.safetensors"]
+#   bash hf_repo_manager_cc-v02.sh upload FOLDER OWNER/REPO [--public]
 #
 #   --dir PATH      models folder to use (or set HF_MODELS_DIR)
 #   --comfyui       use ComfyUI folder names (--forge switches back)
@@ -39,12 +39,14 @@ set -uo pipefail
 
 SCRIPT_PATH="${BASH_SOURCE[0]}"
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
-VERSION="cc-v01"
+VERSION="cc-v02"
 ENV_DIR="$SCRIPT_DIR/hf_repo_manager_env"
 PRESETS_FILE="$SCRIPT_DIR/hf_repo_manager_presets.conf"
 PY="$ENV_DIR/bin/python"
 APP="$ENV_DIR/hf_repo_manager_app.py"
 PACKAGES=("huggingface_hub>=2.8,<3")
+# Fingerprint of the list that came with cc-v01, to tell if someone has edited theirs.
+LIST_V01=53d91804a550be7be48fab99d3a1f1c08bf3ce0f505e6578a1aa99c2faf759f2
 PY_CHECK='import sys; sys.exit(sys.version_info < (3, 10))'
 IMPORT_CHECK='import huggingface_hub as h, sys; sys.exit(tuple(map(int, h.__version__.split(".")[:2])) < (2, 8))'
 
@@ -145,9 +147,16 @@ write_default_presets() {
         mv "$PRESETS_FILE" "$backup" || die "Could not back up $PRESETS_FILE"
         log_success "Your old preset list is now $backup"
     fi
-    [[ -e "$PRESETS_FILE" ]] && return 0
+    if [[ -e "$PRESETS_FILE" ]]; then
+        if grep -q "List version: $VERSION" "$PRESETS_FILE"; then return 0; fi
+        case "$(sha256sum "$PRESETS_FILE" | cut -d' ' -f1)" in
+            "$LIST_V01") log_info "Updating your model list. You hadn't changed it, so nothing is lost" ;;
+            *) log_info "There's a newer built-in model list. To get it, use --reset-presets. Yours is backed up first"
+               return 0 ;;
+        esac
+    fi
     cat > "$PRESETS_FILE" <<'EOF' || log_warn "Could not create $PRESETS_FILE"
-# Preset models for the Hugging Face Repo Manager.
+# Preset models for the Hugging Face Repo Manager. List version: cc-v02
 #
 # [Section]                       starts a group in the menu
 # URL | FOLDER | NOTE | GPU       a model. NOTE and GPU (in GB) are optional
@@ -159,113 +168,154 @@ write_default_presets() {
 #
 # GPU is a rough guide: the size of the model plus 1.5 GB. Smaller GPUs can often
 # still run it, but slower, because part of it has to sit in normal memory.
+#
+# In Forge Neo, use a .safetensors file if one fits your GPU. Its author doesn't
+# recommend .gguf files, but they are the smallest, so they help on small GPUs.
+
+[MOSS-Image, follows JSON layouts and writes text well]
++ https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors | VAE | FLUX.2 VAE, 336 MB
++ https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors | text_encoder | text encoder, 9.7 GB
+https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_bf16.safetensors | Stable-diffusion/Moss | full quality, 10.2 GB | 12
+https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_int8_convrot.safetensors | Stable-diffusion/Moss | int8, 5.4 GB | 8
+https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/loras/moss_image_edit_lora_rank_64_bf16.safetensors | Lora | LoRA for editing images, 297 MB
+https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_base_bf16.safetensors | Stable-diffusion/Moss | base, for training LoRAs, 10.2 GB | 12
 
 [FLUX.1 dev]
 + https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors | text_encoder | text encoder, 246 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors | text_encoder | text encoder, 4.9 GB
 https://huggingface.co/Comfy-Org/Flux-1-Dev/resolve/main/flux1-dev.safetensors | Stable-diffusion/Flux1 | full quality, 23.8 GB | 24
-https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q8_0.gguf | Stable-diffusion/Flux1 | Q8, near full quality, 12.7 GB | 16
 https://huggingface.co/Kijai/flux-fp8/resolve/main/flux1-dev-fp8-e4m3fn.safetensors | Stable-diffusion/Flux1 | fp8, 11.9 GB | 16
-https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q5_K_S.gguf | Stable-diffusion/Flux1 | Q5, 8.3 GB | 10
-https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q4_K_S.gguf | Stable-diffusion/Flux1 | Q4, 6.8 GB | 8
-https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q3_K_S.gguf | Stable-diffusion/Flux1 | Q3, visible quality loss, 5.2 GB | 8
+https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q8_0.gguf | Stable-diffusion/Flux1 | Q8 GGUF, near full quality, 12.7 GB | 16
+https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q5_K_S.gguf | Stable-diffusion/Flux1 | Q5 GGUF, 8.3 GB | 10
+https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q4_K_S.gguf | Stable-diffusion/Flux1 | Q4 GGUF, 6.8 GB | 8
+https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q3_K_S.gguf | Stable-diffusion/Flux1 | Q3 GGUF, visible quality loss, 5.2 GB | 8
 
 [FLUX.1 Krea dev, more natural photos]
 + https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors | text_encoder | text encoder, 246 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors | text_encoder | text encoder, 4.9 GB
-https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/resolve/main/flux1-krea-dev-Q8_0.gguf | Stable-diffusion/Flux1 | Q8, near full quality, 12.7 GB | 16
 https://huggingface.co/shadwosii/flux-krea-fp8/resolve/main/flux1-krea-dev-fp8.safetensors | Stable-diffusion/Flux1 | fp8, 11.9 GB | 16
-https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/resolve/main/flux1-krea-dev-Q5_K_M.gguf | Stable-diffusion/Flux1 | Q5, 8.4 GB | 10
-https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/resolve/main/flux1-krea-dev-Q4_K_M.gguf | Stable-diffusion/Flux1 | Q4, 6.9 GB | 8
-https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/resolve/main/flux1-krea-dev-Q3_K_M.gguf | Stable-diffusion/Flux1 | Q3, visible quality loss, 5.4 GB | 8
+https://huggingface.co/Comfy-Org/Flux-1-Krea-Dev/resolve/main/split_files/diffusion_models/flux1-krea-dev_fp8_scaled.safetensors | Stable-diffusion/Flux1 | fp8 scaled, the version Forge Neo recommends, 11.9 GB | 16
+https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/resolve/main/flux1-krea-dev-Q8_0.gguf | Stable-diffusion/Flux1 | Q8 GGUF, near full quality, 12.7 GB | 16
+https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/resolve/main/flux1-krea-dev-Q5_K_M.gguf | Stable-diffusion/Flux1 | Q5 GGUF, 8.4 GB | 10
+https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/resolve/main/flux1-krea-dev-Q4_K_M.gguf | Stable-diffusion/Flux1 | Q4 GGUF, 6.9 GB | 8
+https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/resolve/main/flux1-krea-dev-Q3_K_M.gguf | Stable-diffusion/Flux1 | Q3 GGUF, visible quality loss, 5.4 GB | 8
 
 [FLUX.1 schnell, fast in 4 steps]
 + https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors | text_encoder | text encoder, 246 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors | text_encoder | text encoder, 4.9 GB
-https://huggingface.co/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q8_0.gguf | Stable-diffusion/Flux1 | Q8, near full quality, 12.7 GB | 16
 https://huggingface.co/Kijai/flux-fp8/resolve/main/flux1-schnell-fp8-e4m3fn.safetensors | Stable-diffusion/Flux1 | fp8, 11.9 GB | 16
-https://huggingface.co/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q5_K_S.gguf | Stable-diffusion/Flux1 | Q5, 8.3 GB | 10
-https://huggingface.co/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q4_K_S.gguf | Stable-diffusion/Flux1 | Q4, 6.8 GB | 8
+https://huggingface.co/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q8_0.gguf | Stable-diffusion/Flux1 | Q8 GGUF, near full quality, 12.7 GB | 16
+https://huggingface.co/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q5_K_S.gguf | Stable-diffusion/Flux1 | Q5 GGUF, 8.3 GB | 10
+https://huggingface.co/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q4_K_S.gguf | Stable-diffusion/Flux1 | Q4 GGUF, 6.8 GB | 8
 
 [FLUX.1 Kontext, edit images with a prompt]
 + https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors | text_encoder | text encoder, 246 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors | text_encoder | text encoder, 4.9 GB
-https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF/resolve/main/flux1-kontext-dev-Q8_0.gguf | Stable-diffusion/Flux1 | Q8, near full quality, 12.7 GB | 16
 https://huggingface.co/Comfy-Org/Flux-1-Kontext-Dev/resolve/main/split_files/diffusion_models/flux1-dev-kontext_fp8_scaled.safetensors | Stable-diffusion/Flux1 | fp8, 11.9 GB | 16
-https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF/resolve/main/flux1-kontext-dev-Q5_K_M.gguf | Stable-diffusion/Flux1 | Q5, 8.4 GB | 10
-https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF/resolve/main/flux1-kontext-dev-Q4_K_M.gguf | Stable-diffusion/Flux1 | Q4, 6.9 GB | 8
-
-[FLUX.1 Fill, inpainting (for ComfyUI)]
-+ https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
-+ https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors | text_encoder | text encoder, 246 MB
-+ https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors | text_encoder | text encoder, 4.9 GB
-https://huggingface.co/Comfy-Org/Flux-1-Dev/resolve/main/split_files/diffusion_models/flux1-fill-dev.safetensors | Stable-diffusion/Flux1 | full quality, 23.8 GB | 24
-https://huggingface.co/YarvixPA/FLUX.1-Fill-dev-GGUF/resolve/main/flux1-fill-dev-Q8_0.gguf | Stable-diffusion/Flux1 | Q8, near full quality, 12.7 GB | 16
-https://huggingface.co/YarvixPA/FLUX.1-Fill-dev-GGUF/resolve/main/flux1-fill-dev-Q5_K_S.gguf | Stable-diffusion/Flux1 | Q5, 8.3 GB | 10
-https://huggingface.co/YarvixPA/FLUX.1-Fill-dev-GGUF/resolve/main/flux1-fill-dev-Q4_K_S.gguf | Stable-diffusion/Flux1 | Q4, 6.8 GB | 8
+https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF/resolve/main/flux1-kontext-dev-Q8_0.gguf | Stable-diffusion/Flux1 | Q8 GGUF, near full quality, 12.7 GB | 16
+https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF/resolve/main/flux1-kontext-dev-Q5_K_M.gguf | Stable-diffusion/Flux1 | Q5 GGUF, 8.4 GB | 10
+https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF/resolve/main/flux1-kontext-dev-Q4_K_M.gguf | Stable-diffusion/Flux1 | Q4 GGUF, 6.9 GB | 8
 
 [FLUX.2 Klein 4B, fast, for small GPUs]
 + https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors | VAE | FLUX.2 VAE, 336 MB
 + https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors | text_encoder | text encoder, 8.0 GB
 https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/diffusion_models/flux-2-klein-4b.safetensors | Stable-diffusion/Flux2 | full quality, 7.8 GB | 10
-https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q8_0.gguf | Stable-diffusion/Flux2 | Q8, near full quality, 4.3 GB | 6
 https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/flux-2-klein-4b-fp8.safetensors | Stable-diffusion/Flux2 | fp8, 4.1 GB | 6
-https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf | Stable-diffusion/Flux2 | Q4, 2.6 GB | 6
 https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/diffusion_models/flux-2-klein-base-4b.safetensors | Stable-diffusion/Flux2 | base, for training LoRAs, 7.8 GB | 10
+https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q8_0.gguf | Stable-diffusion/Flux2 | Q8 GGUF, near full quality, 4.3 GB | 6
+https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf | Stable-diffusion/Flux2 | Q4 GGUF, 2.6 GB | 6
 
 [FLUX.2 Klein 9B]
 + https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors | VAE | FLUX.2 VAE, 336 MB
 + https://huggingface.co/Comfy-Org/Flux-2-Klein-9B/resolve/main/split_files/text_encoders/qwen_3_8b_fp8mixed.safetensors | text_encoder | text encoder, 8.7 GB
-https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q8_0.gguf | Stable-diffusion/Flux2 | Q8, near full quality, 10.2 GB | 12
 https://huggingface.co/black-forest-labs/FLUX.2-klein-9b-fp8/resolve/main/flux-2-klein-9b-fp8.safetensors | Stable-diffusion/Flux2 | fp8, 9.4 GB, accept licence first | 12
-https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q5_K_M.gguf | Stable-diffusion/Flux2 | Q5, 7.0 GB | 10
-https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q4_K_M.gguf | Stable-diffusion/Flux2 | Q4, 5.7 GB | 8
-
-[FLUX.2 dev, the big one (for ComfyUI)]
-+ https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors | VAE | FLUX.2 VAE, 336 MB
-+ https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/main/split_files/text_encoders/mistral_3_small_flux2_fp8.safetensors | text_encoder | text encoder, 18.0 GB
-https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/main/split_files/diffusion_models/flux2_dev_fp8mixed.safetensors | Stable-diffusion/Flux2 | fp8, 35.5 GB | 48
-https://huggingface.co/city96/FLUX.2-dev-gguf/resolve/main/flux2-dev-Q4_K_M.gguf | Stable-diffusion/Flux2 | Q4, 20.1 GB | 24
-https://huggingface.co/city96/FLUX.2-dev-gguf/resolve/main/flux2-dev-Q2_K.gguf | Stable-diffusion/Flux2 | Q2, visible quality loss, 12.9 GB | 16
-https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/main/split_files/loras/Flux_2-Turbo-LoRA_comfyui.safetensors | Lora | turbo LoRA, fewer steps, 2.8 GB
-
-[FLUX.3 Image Klein, newest (for ComfyUI)]
-+ https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors | VAE | FLUX.2 VAE, 336 MB
-+ https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_int8_convrot.safetensors | text_encoder | text encoder, 4.9 GB
-https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/diffusion_models/flux3-image-klein-bf16.safetensors | Stable-diffusion/Flux3 | full quality, 11.1 GB, accept licence first | 12
-https://huggingface.co/unsloth/flux-3-image-klein-FP8/resolve/main/flux-3-image-klein-FP8.safetensors | Stable-diffusion/Flux3 | fp8, 6.4 GB | 8
-https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/diffusion_models/flux3-image-klein-int8-convrot.safetensors | Stable-diffusion/Flux3 | int8, 5.8 GB, accept licence first | 8
-https://huggingface.co/unsloth/flux-3-image-klein-GGUF/resolve/main/flux-3-image-klein-UD-Q4_K_XL.gguf | Stable-diffusion/Flux3 | Q4, 3.9 GB | 6
-https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/diffusion_models/flux3-image-klein-base-bf16.safetensors | Stable-diffusion/Flux3 | base, for training LoRAs, 11.1 GB, accept licence first | 12
+https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q8_0.gguf | Stable-diffusion/Flux2 | Q8 GGUF, near full quality, 10.2 GB | 12
+https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q5_K_M.gguf | Stable-diffusion/Flux2 | Q5 GGUF, 7.0 GB | 10
+https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q4_K_M.gguf | Stable-diffusion/Flux2 | Q4 GGUF, 5.7 GB | 8
 
 [Krea 2]
 + https://huggingface.co/Comfy-Org/Krea-2/resolve/main/vae/qwen_image_vae.safetensors | VAE | Qwen Image VAE, 254 MB
 + https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_int8_convrot.safetensors | text_encoder | text encoder, 4.9 GB
-https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q8_0.gguf | Stable-diffusion/Krea2 | Q8, near full quality, 13.7 GB | 16
+https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_turbo_int8_convrot.safetensors | Stable-diffusion/Krea2 | int8, 13.5 GB | 16
 https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_turbo_fp8_scaled.safetensors | Stable-diffusion/Krea2 | fp8, 13.1 GB | 16
-https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q5_K_M.gguf | Stable-diffusion/Krea2 | Q5, 8.9 GB | 10
-https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q4_K_M.gguf | Stable-diffusion/Krea2 | Q4, 7.5 GB | 10
-https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q3_K_M.gguf | Stable-diffusion/Krea2 | Q3, visible quality loss, 6.0 GB | 8
 https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_raw_fp8_scaled.safetensors | Stable-diffusion/Krea2 | raw, not the turbo version, fp8, 13.1 GB | 16
+https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q8_0.gguf | Stable-diffusion/Krea2 | Q8 GGUF, near full quality, 13.7 GB | 16
+https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q5_K_M.gguf | Stable-diffusion/Krea2 | Q5 GGUF, 8.9 GB | 10
+https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q4_K_M.gguf | Stable-diffusion/Krea2 | Q4 GGUF, 7.5 GB | 10
+https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q3_K_M.gguf | Stable-diffusion/Krea2 | Q3 GGUF, visible quality loss, 6.0 GB | 8
 
 [Chroma1-HD, built on FLUX.1 schnell]
 + https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
 + https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors | text_encoder | text encoder, 4.9 GB
-https://huggingface.co/silveroxides/Chroma1-HD-GGUF/resolve/main/Chroma1-HD-Q8_0.gguf | Stable-diffusion/Chroma | Q8, near full quality, 9.7 GB | 12
-https://huggingface.co/silveroxides/Chroma1-HD-GGUF/resolve/main/Chroma1-HD-Q5_K_M.gguf | Stable-diffusion/Chroma | Q5, 6.7 GB | 8
-https://huggingface.co/silveroxides/Chroma1-HD-GGUF/resolve/main/Chroma1-HD-Q4_K_M.gguf | Stable-diffusion/Chroma | Q4, 5.6 GB | 8
+https://huggingface.co/silveroxides/Chroma1-HD-GGUF/resolve/main/Chroma1-HD-Q8_0.gguf | Stable-diffusion/Chroma | Q8 GGUF, near full quality, 9.7 GB | 12
+https://huggingface.co/silveroxides/Chroma1-HD-GGUF/resolve/main/Chroma1-HD-Q5_K_M.gguf | Stable-diffusion/Chroma | Q5 GGUF, 6.7 GB | 8
+https://huggingface.co/silveroxides/Chroma1-HD-GGUF/resolve/main/Chroma1-HD-Q4_K_M.gguf | Stable-diffusion/Chroma | Q4 GGUF, 5.6 GB | 8
 
-[Z-Image Turbo, not Flux but uses its VAE]
+[Z-Image and Z-Image Turbo]
 + https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
 + https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors | text_encoder | text encoder, 8.0 GB
 https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors | Stable-diffusion/ZImage | full quality, 12.3 GB | 16
-https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/main/z-image-turbo-Q8_0.gguf | Stable-diffusion/ZImage | Q8, near full quality, 7.2 GB | 10
 https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors | Stable-diffusion/ZImage | int8, 6.2 GB | 8
-https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/main/z-image-turbo-Q4_K_M.gguf | Stable-diffusion/ZImage | Q4, 3.9 GB | 6
+https://huggingface.co/Comfy-Org/Z-Image/resolve/main/split_files/diffusion_models/z_image_bf16.safetensors | Stable-diffusion/ZImage | not turbo, slower, full quality, 12.3 GB | 16
+https://huggingface.co/Comfy-Org/Z-Image/resolve/main/split_files/diffusion_models/z_image_int8_convrot.safetensors | Stable-diffusion/ZImage | not turbo, slower, int8, 6.2 GB | 8
+https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/main/z-image-turbo-Q8_0.gguf | Stable-diffusion/ZImage | Q8 GGUF, near full quality, 7.2 GB | 10
+https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/main/z-image-turbo-Q4_K_M.gguf | Stable-diffusion/ZImage | Q4 GGUF, 3.9 GB | 6
+
+[Qwen-Image 2.1]
++ https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors | VAE | Qwen Image 2.1 VAE, 676 MB
++ https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors | text_encoder | text encoder, 9.4 GB
+https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_turbo_bf16.safetensors | Stable-diffusion/Qwen | turbo, full quality, 14.2 GB | 16
+https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors | Stable-diffusion/Qwen | turbo, int8, 7.3 GB | 10
+https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_bf16.safetensors | Stable-diffusion/Qwen | not turbo, slower, full quality, 14.2 GB | 16
+https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors | Stable-diffusion/Qwen | not turbo, slower, int8, 7.3 GB | 10
+
+[Qwen-Image 2512 and Qwen-Image-Edit 2511]
++ https://huggingface.co/Comfy-Org/Krea-2/resolve/main/vae/qwen_image_vae.safetensors | VAE | Qwen Image VAE, 254 MB
++ https://huggingface.co/Comfy-Org/Qwen-Image/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors | text_encoder | text encoder, 9.4 GB
+https://huggingface.co/Comfy-Org/Qwen-Image/resolve/main/split_files/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors | Stable-diffusion/Qwen | makes images, fp8, 20.4 GB | 24
+https://huggingface.co/Comfy-Org/Qwen-Image-Edit/resolve/main/split_files/diffusion_models/qwen_image_edit_2511_int8_convrot.safetensors | Stable-diffusion/Qwen | edits images with a prompt, int8, 20.5 GB | 24
+
+[Anima, anime and illustration]
++ https://huggingface.co/Comfy-Org/Krea-2/resolve/main/vae/qwen_image_vae.safetensors | VAE | Qwen Image VAE, 254 MB
++ https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/text_encoders/qwen_3_06b_base.safetensors | text_encoder | text encoder, 1.2 GB
+https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-base-v1.0.safetensors | Stable-diffusion/Anima | base, 4.2 GB | 6
+https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-aesthetic-v1.1.safetensors | Stable-diffusion/Anima | aesthetic, more polished look, 4.2 GB | 6
+https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-turbo-v1.2.safetensors | Stable-diffusion/Anima | turbo, fewer steps, 4.2 GB | 6
+
+[Lumina 2, anime]
++ https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
++ https://huggingface.co/duongve/NetaYume-Lumina-Image-2.0/resolve/main/Text_Encoder/gemma_2_2b_fp16.safetensors | text_encoder | text encoder, 5.2 GB
+https://huggingface.co/duongve/NetaYume-Lumina-Image-2.0/resolve/main/Unet/v4/NetaYumev4_unet.safetensors | Stable-diffusion/Lumina | NetaYume v4, 5.2 GB | 8
+https://huggingface.co/neta-art/Neta-Lumina/resolve/main/Unet/neta-lumina-v1.0.safetensors | Stable-diffusion/Lumina | Neta Lumina, 5.2 GB | 8
+
+[SDXL and SD 1.5]
+https://huggingface.co/SG161222/RealVisXL_V5.0/resolve/main/RealVisXL_V5.0_fp16.safetensors | Stable-diffusion/SDXL | SDXL, realistic photos, 6.9 GB | 8
+https://huggingface.co/RunDiffusion/Juggernaut-XL-v9/resolve/main/Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors | Stable-diffusion/SDXL | SDXL, all-round photo style, 7.1 GB | 10
+https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors | Stable-diffusion/SDXL | the original SDXL, 6.9 GB | 8
+https://huggingface.co/Comfy-Org/stable-diffusion-1.5/resolve/main/v1-5-pruned-emaonly-fp16.safetensors | Stable-diffusion/SD15 | the original SD 1.5, 2.1 GB | 6
+https://huggingface.co/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors | VAE | SDXL VAE, fixes black images, 335 MB
+https://huggingface.co/stabilityai/sd-vae-ft-mse-original/resolve/main/vae-ft-mse-840000-ema-pruned.safetensors | VAE | SD 1.5 VAE, better colour and faces, 335 MB
+https://huggingface.co/xinsir/controlnet-union-sdxl-1.0/resolve/main/diffusion_pytorch_model_promax.safetensors | ControlNet/sdxl-controlnet-union-promax.safetensors | SDXL ControlNet, pose, depth, edges and more, 2.5 GB
+
+[Wan 2.2 video, from text]
++ https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors | Stable-diffusion/Wan | the second half of the model, 14.3 GB
++ https://huggingface.co/Comfy-Org/Wan-2.1/resolve/main/split_files/text_encoders/umt5_xxl_int8_convrot.safetensors | text_encoder | text encoder, 5.7 GB
++ https://huggingface.co/Comfy-Org/Wan-2.1/resolve/main/split_files/vae/wan_2.1_vae.safetensors | VAE | Wan VAE, 254 MB
+https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors | Stable-diffusion/Wan | the model, comes in two halves, fp8, 14.3 GB | 16
+https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors | Lora | 4 step LoRA, first half, 1.2 GB
+https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors | Lora | 4 step LoRA, second half, 1.2 GB
+
+[Wan 2.2 video, from an image]
++ https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors | Stable-diffusion/Wan | the second half of the model, 14.3 GB
++ https://huggingface.co/Comfy-Org/Wan-2.1/resolve/main/split_files/text_encoders/umt5_xxl_int8_convrot.safetensors | text_encoder | text encoder, 5.7 GB
++ https://huggingface.co/Comfy-Org/Wan-2.1/resolve/main/split_files/vae/wan_2.1_vae.safetensors | VAE | Wan VAE, 254 MB
+https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors | Stable-diffusion/Wan | the model, comes in two halves, fp8, 14.3 GB | 16
+https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors | Lora | 4 step LoRA, first half, 1.2 GB
+https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors | Lora | 4 step LoRA, second half, 1.2 GB
 
 [Image upscalers]
 https://huggingface.co/Kim2091/UltraSharpV2/resolve/main/4x-UltraSharpV2.safetensors | ESRGAN | best all-rounder, slow, 140 MB
@@ -278,25 +328,58 @@ https://huggingface.co/Kim2091/2x-AnimeSharpV4/resolve/main/2x-AnimeSharpV4_RCAN
 https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth | ESRGAN | the original UltraSharp, 67 MB
 https://huggingface.co/FacehugmanIII/4x_foolhardy_Remacri/resolve/main/4x_foolhardy_Remacri.pth | ESRGAN | soft, natural detail, 67 MB
 
-[SeedVR2, AI photo and video upscaler (for ComfyUI)]
-+ https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/vae/ema_vae_fp16.safetensors | VAE | SeedVR2 VAE, 501 MB
-https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_7b_int8_convrot.safetensors | Stable-diffusion/SeedVR2 | 7B int8, best quality, 8.3 GB | 24
-https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_int8_convrot.safetensors | Stable-diffusion/SeedVR2 | 3B int8, 3.5 GB | 12
+[PiD, redraws your image at 4K as it finishes]
++ https://huggingface.co/Comfy-Org/PixelDiT/resolve/main/text_encoders/gemma_2_2b_it_elm_fp8_scaled.safetensors | text_encoder | text encoder, 2.6 GB
+https://huggingface.co/Comfy-Org/PixelDiT/resolve/main/diffusion_models/pid_1.5_flux1_1024_to_4096_4step_bf16.safetensors | Stable-diffusion/PiD | for FLUX.1, Chroma and Z-Image, 2.8 GB
+https://huggingface.co/Comfy-Org/PixelDiT/resolve/main/diffusion_models/pid_1.5_flux2_1024_to_4096_4step_bf16.safetensors | Stable-diffusion/PiD | for FLUX.2 Klein and MOSS-Image, 2.8 GB
+https://huggingface.co/Comfy-Org/PixelDiT/resolve/main/diffusion_models/pid_1.5_qwenimage_1024_to_4096_4step_bf16.safetensors | Stable-diffusion/PiD | for Krea 2, Qwen-Image 2512 and Anima, 2.8 GB
 
-[Extras for FLUX.1]
-https://huggingface.co/alimama-creative/FLUX.1-Turbo-Alpha/resolve/main/diffusion_pytorch_model.safetensors | Lora/flux1-turbo-alpha.safetensors | 8 step LoRA for dev, 694 MB
-https://huggingface.co/Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0/resolve/main/diffusion_pytorch_model.safetensors | ControlNet/flux1-controlnet-union-pro-2.safetensors | pose, depth and edges, for ComfyUI, 4.3 GB
-
-[Other text encoders]
+[Other text encoders and VAEs]
 https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp16.safetensors | text_encoder | T5 for FLUX.1, best quality, 9.8 GB
-https://huggingface.co/city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q5_K_M.gguf | text_encoder | T5 for FLUX.1, smaller, 3.4 GB
 https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/text_encoders/qwen_3_4b_fp4_flux2.safetensors | text_encoder | for FLUX.2 Klein 4B, smaller, for ComfyUI, 3.8 GB
 https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/main/split_files/text_encoders/mistral_3_small_flux2_fp4_mixed.safetensors | text_encoder | for FLUX.2 dev, smaller, for ComfyUI, 12.3 GB
+https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors | VAE/flux2-vae-small-decoder.safetensors | faster VAE for FLUX.2 and MOSS-Image, 250 MB
+https://huggingface.co/city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q5_K_M.gguf | text_encoder | T5 for FLUX.1, smaller, 3.4 GB
 
 [Face fixing and background removal]
 https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov9c.pt | adetailer | finds faces, for ADetailer, 52 MB
 https://huggingface.co/Bingsu/adetailer/resolve/main/hand_yolov9c.pt | adetailer | finds hands, for ADetailer, 52 MB
 https://huggingface.co/Comfy-Org/BiRefNet/resolve/main/background_removal/birefnet.safetensors | background_removal | cuts out backgrounds, for ComfyUI, 445 MB
+
+[Extras for FLUX.1]
+https://huggingface.co/alimama-creative/FLUX.1-Turbo-Alpha/resolve/main/diffusion_pytorch_model.safetensors | Lora/flux1-turbo-alpha.safetensors | 8 step LoRA for dev, 694 MB
+https://huggingface.co/Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0/resolve/main/diffusion_pytorch_model.safetensors | ControlNet/flux1-controlnet-union-pro-2.safetensors | pose, depth and edges, for ComfyUI, 4.3 GB
+
+[FLUX.1 Fill, inpainting (for ComfyUI)]
++ https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors | VAE | Flux VAE, 335 MB
++ https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors | text_encoder | text encoder, 246 MB
++ https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors | text_encoder | text encoder, 4.9 GB
+https://huggingface.co/Comfy-Org/Flux-1-Dev/resolve/main/split_files/diffusion_models/flux1-fill-dev.safetensors | Stable-diffusion/Flux1 | full quality, 23.8 GB | 24
+https://huggingface.co/YarvixPA/FLUX.1-Fill-dev-GGUF/resolve/main/flux1-fill-dev-Q8_0.gguf | Stable-diffusion/Flux1 | Q8 GGUF, near full quality, 12.7 GB | 16
+https://huggingface.co/YarvixPA/FLUX.1-Fill-dev-GGUF/resolve/main/flux1-fill-dev-Q5_K_S.gguf | Stable-diffusion/Flux1 | Q5 GGUF, 8.3 GB | 10
+https://huggingface.co/YarvixPA/FLUX.1-Fill-dev-GGUF/resolve/main/flux1-fill-dev-Q4_K_S.gguf | Stable-diffusion/Flux1 | Q4 GGUF, 6.8 GB | 8
+
+[FLUX.2 dev, the big one (for ComfyUI)]
++ https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors | VAE | FLUX.2 VAE, 336 MB
++ https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/main/split_files/text_encoders/mistral_3_small_flux2_fp8.safetensors | text_encoder | text encoder, 18.0 GB
+https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/main/split_files/diffusion_models/flux2_dev_fp8mixed.safetensors | Stable-diffusion/Flux2 | fp8, 35.5 GB | 48
+https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/main/split_files/loras/Flux_2-Turbo-LoRA_comfyui.safetensors | Lora | turbo LoRA, fewer steps, 2.8 GB
+https://huggingface.co/city96/FLUX.2-dev-gguf/resolve/main/flux2-dev-Q4_K_M.gguf | Stable-diffusion/Flux2 | Q4 GGUF, 20.1 GB | 24
+https://huggingface.co/city96/FLUX.2-dev-gguf/resolve/main/flux2-dev-Q2_K.gguf | Stable-diffusion/Flux2 | Q2 GGUF, visible quality loss, 12.9 GB | 16
+
+[FLUX.3 Image Klein, newest (for ComfyUI)]
++ https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors | VAE | FLUX.2 VAE, 336 MB
++ https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_int8_convrot.safetensors | text_encoder | text encoder, 4.9 GB
+https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/diffusion_models/flux3-image-klein-bf16.safetensors | Stable-diffusion/Flux3 | full quality, 11.1 GB, accept licence first | 12
+https://huggingface.co/unsloth/flux-3-image-klein-FP8/resolve/main/flux-3-image-klein-FP8.safetensors | Stable-diffusion/Flux3 | fp8, 6.4 GB | 8
+https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/diffusion_models/flux3-image-klein-int8-convrot.safetensors | Stable-diffusion/Flux3 | int8, 5.8 GB, accept licence first | 8
+https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/diffusion_models/flux3-image-klein-base-bf16.safetensors | Stable-diffusion/Flux3 | base, for training LoRAs, 11.1 GB, accept licence first | 12
+https://huggingface.co/unsloth/flux-3-image-klein-GGUF/resolve/main/flux-3-image-klein-UD-Q4_K_XL.gguf | Stable-diffusion/Flux3 | Q4 GGUF, 3.9 GB | 6
+
+[SeedVR2, AI photo and video upscaler (for ComfyUI)]
++ https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/vae/ema_vae_fp16.safetensors | VAE | SeedVR2 VAE, 501 MB
+https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_7b_int8_convrot.safetensors | Stable-diffusion/SeedVR2 | 7B int8, best quality, 8.3 GB | 24
+https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_int8_convrot.safetensors | Stable-diffusion/SeedVR2 | 3B int8, 3.5 GB | 12
 EOF
 }
 
@@ -327,7 +410,7 @@ from huggingface_hub.errors import (EntryNotFoundError, GatedRepoError, HfHubHTT
                                     RepositoryNotFoundError, RevisionNotFoundError)
 from huggingface_hub.utils import filter_repo_objects
 
-VERSION = "cc-v01"
+VERSION = "cc-v02"
 SITE = "https://huggingface.co"
 PRESETS_FILE = Path(os.environ["HFRM_PRESETS_FILE"])
 SETTINGS_FILE = Path(sys.prefix) / "settings.json"
